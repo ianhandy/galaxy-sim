@@ -1,0 +1,1067 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Galaxy Simulator</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#0a0408;overflow:hidden;height:100vh;font-family:'Segoe UI',system-ui,-apple-system,sans-serif;color:#DDC165;user-select:none;-webkit-user-select:none}
+canvas{display:block;width:100vw;height:100vh;cursor:grab}
+canvas:active{cursor:grabbing}
+
+#panel{position:fixed;top:0;right:0;width:260px;height:100vh;background:rgba(26,13,0,0.92);border-left:1px solid rgba(221,193,101,0.15);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);overflow-y:auto;transition:transform 0.3s ease;z-index:10;padding:16px 16px 80px}
+#panel.hidden{transform:translateX(100%)}
+#toggleBtn{position:fixed;top:12px;right:12px;z-index:11;width:36px;height:36px;background:rgba(26,13,0,0.85);border:1px solid rgba(221,193,101,0.2);border-radius:8px;color:#DDC165;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(8px);transition:all 0.2s}
+#toggleBtn:hover{background:rgba(229,89,28,0.3);border-color:#E5591C}
+#panel:not(.hidden) ~ #toggleBtn{right:272px}
+
+h1{font-size:16px;color:#FFE9A3;margin-bottom:4px;font-weight:600;letter-spacing:0.5px}
+.subtitle{font-size:10px;color:rgba(221,193,101,0.5);margin-bottom:16px;text-transform:uppercase;letter-spacing:1px}
+.section{margin-bottom:14px}
+.section-title{font-size:11px;color:rgba(221,193,101,0.6);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;font-weight:600}
+label{display:flex;justify-content:space-between;align-items:center;font-size:12px;margin-bottom:4px}
+label .val{color:#FFE9A3;font-size:11px;font-weight:600}
+input[type=range]{width:100%;-webkit-appearance:none;height:3px;border-radius:2px;background:rgba(221,193,101,0.15);margin-bottom:10px;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:#DDC165;cursor:pointer;box-shadow:0 0 6px rgba(221,193,101,0.4)}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:#DDC165;cursor:pointer;border:none}
+select{width:100%;background:#1A0D00;color:#DDC165;border:1px solid rgba(221,193,101,0.2);padding:6px 8px;border-radius:6px;font-size:12px;margin-bottom:10px;outline:none;cursor:pointer}
+select:focus{border-color:#E5591C}
+option{background:#1A0D00;color:#DDC165}
+
+.btn-row{display:flex;gap:6px;margin-bottom:10px}
+button.action{flex:1;padding:7px 0;background:rgba(229,89,28,0.15);color:#E5591C;border:1px solid rgba(229,89,28,0.3);border-radius:6px;cursor:pointer;font-size:11px;font-weight:600;transition:all 0.15s}
+button.action:hover{background:rgba(229,89,28,0.3)}
+button.action.primary{background:rgba(229,89,28,0.25);color:#FFE9A3}
+
+.stats{font-size:10px;color:rgba(221,193,101,0.4);text-align:center;margin-top:12px;line-height:1.6}
+
+.palette-row{display:flex;gap:4px;margin-bottom:10px}
+.palette-swatch{width:28px;height:28px;border-radius:6px;cursor:pointer;border:2px solid transparent;transition:all 0.15s}
+.palette-swatch.active{border-color:#FFE9A3;transform:scale(1.1)}
+.palette-swatch:hover{transform:scale(1.05)}
+
+#help-overlay{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(10,4,8,0.9);z-index:100;justify-content:center;align-items:center}
+#help-overlay.show{display:flex}
+#help-box{background:rgba(26,13,0,0.95);border:1px solid rgba(221,193,101,0.2);border-radius:12px;padding:24px;max-width:400px;width:90%}
+#help-box h2{font-size:16px;color:#FFE9A3;margin-bottom:12px}
+#help-box p{font-size:12px;line-height:1.8;color:rgba(221,193,101,0.7)}
+#help-box kbd{background:rgba(221,193,101,0.1);border:1px solid rgba(221,193,101,0.2);border-radius:3px;padding:1px 5px;font-size:11px;color:#DDC165;font-family:monospace}
+#help-box .close-help{margin-top:16px;text-align:center}
+#help-box .close-help button{background:rgba(229,89,28,0.2);color:#E5591C;border:1px solid rgba(229,89,28,0.3);border-radius:6px;padding:6px 20px;cursor:pointer;font-size:12px}
+
+@media(max-width:600px){
+  #panel{width:100%;border-left:none;border-top:1px solid rgba(221,193,101,0.15);height:auto;max-height:70vh;top:auto;bottom:0;transform:translateY(0);border-radius:16px 16px 0 0;padding-top:8px}
+  #panel.hidden{transform:translateY(100%)}
+  #panel::before{content:'';display:block;width:40px;height:4px;background:rgba(221,193,101,0.3);border-radius:2px;margin:0 auto 12px}
+  #toggleBtn{top:auto;bottom:12px;right:12px}
+  #panel:not(.hidden) ~ #toggleBtn{bottom:calc(70vh + 12px);right:12px}
+}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="panel">
+  <h1>Galaxy Simulator</h1>
+  <div class="subtitle">Density wave spiral galaxy</div>
+
+  <div class="section">
+    <div class="section-title">Preset</div>
+    <select id="preset">
+      <option value="milkyWay">Milky Way</option>
+      <option value="andromeda">Andromeda</option>
+      <option value="whirlpool">Whirlpool</option>
+      <option value="barredSpiral">Barred Spiral</option>
+      <option value="elliptical">Elliptical</option>
+      <option value="ringGalaxy">Ring Galaxy</option>
+      <option value="dwarf">Dwarf Irregular</option>
+      <option value="collision">Galaxy Collision</option>
+    </select>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Structure</div>
+    <label>Stars <span class="val" id="starCountVal">20000</span></label>
+    <input type="range" id="starCount" min="2000" max="80000" value="20000" step="1000">
+    <label>Arms <span class="val" id="armCountVal">2</span></label>
+    <input type="range" id="armCount" min="0" max="8" value="2" step="1">
+    <label>Arm Tightness <span class="val" id="armTightnessVal">0.5</span></label>
+    <input type="range" id="armTightness" min="0.1" max="1.5" value="0.5" step="0.05">
+    <label>Arm Spread <span class="val" id="armSpreadVal">0.4</span></label>
+    <input type="range" id="armSpread" min="0.05" max="1.0" value="0.4" step="0.05">
+    <label>Core Size <span class="val" id="coreSizeVal">0.3</span></label>
+    <input type="range" id="coreSize" min="0.05" max="0.8" value="0.3" step="0.05">
+  </div>
+
+  <div class="section">
+    <div class="section-title">Motion</div>
+    <label>Speed <span class="val" id="speedVal">1.0</span></label>
+    <input type="range" id="speed" min="0" max="5" value="1.0" step="0.1">
+    <label>Tilt <span class="val" id="tiltVal">35</span>&deg;</label>
+    <input type="range" id="tilt" min="0" max="85" value="35" step="1">
+  </div>
+
+  <div class="section">
+    <div class="section-title">Appearance</div>
+    <label>Star Size <span class="val" id="starSizeVal">2.5</span></label>
+    <input type="range" id="starSize" min="0.5" max="6" value="2.5" step="0.1">
+    <label>Bloom <span class="val" id="bloomVal">0.6</span></label>
+    <input type="range" id="bloom" min="0" max="1" value="0.6" step="0.05">
+    <label>Nebula <span class="val" id="nebulaVal">0.5</span></label>
+    <input type="range" id="nebula" min="0" max="1" value="0.5" step="0.05">
+  </div>
+
+  <div class="section">
+    <div class="section-title">Palette</div>
+    <div class="palette-row" id="paletteRow"></div>
+  </div>
+
+  <div class="btn-row">
+    <button class="action" id="randomBtn">Random</button>
+    <button class="action" id="exportBtn">Export PNG</button>
+  </div>
+  <div class="btn-row">
+    <button class="action" id="helpBtn">Help (?)</button>
+    <button class="action primary" id="resetCamBtn">Reset View</button>
+  </div>
+
+  <div class="stats" id="stats"></div>
+</div>
+
+<button id="toggleBtn">&#9776;</button>
+
+<div id="help-overlay">
+  <div id="help-box">
+    <h2>Controls</h2>
+    <p>
+      <kbd>Drag</kbd> Rotate galaxy<br>
+      <kbd>Scroll</kbd> Zoom in/out<br>
+      <kbd>Space</kbd> Pause/resume<br>
+      <kbd>1-8</kbd> Switch presets<br>
+      <kbd>R</kbd> Random galaxy<br>
+      <kbd>P</kbd> Toggle panel<br>
+      <kbd>E</kbd> Export PNG<br>
+      <kbd>?</kbd> Toggle help<br>
+    </p>
+    <div class="close-help"><button onclick="document.getElementById('help-overlay').classList.remove('show')">Close</button></div>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+const canvas = document.getElementById('c');
+const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: true });
+if (!gl) { document.body.innerHTML = '<h1 style="color:#E5591C;text-align:center;margin-top:40vh">WebGL 2 required</h1>'; throw 'No WebGL2'; }
+
+// Check float texture support
+const floatExt = gl.getExtension('EXT_color_buffer_float');
+
+let W, H, dpr;
+function resize() {
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  canvas.width = W * dpr; canvas.height = H * dpr;
+}
+resize();
+
+// ---- Shaders ----
+function createShader(src, type) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src);
+  gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+    console.error('Shader error:', gl.getShaderInfoLog(s));
+    gl.deleteShader(s);
+    return null;
+  }
+  return s;
+}
+
+function createProgram(vsSrc, fsSrc) {
+  const vs = createShader(vsSrc, gl.VERTEX_SHADER);
+  const fs = createShader(fsSrc, gl.FRAGMENT_SHADER);
+  if (!vs || !fs) return null;
+  const p = gl.createProgram();
+  gl.attachShader(p, vs);
+  gl.attachShader(p, fs);
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+    console.error('Program error:', gl.getProgramInfoLog(p));
+    return null;
+  }
+  return p;
+}
+
+// Star shader — positions computed from base polar coords + time rotation in vertex shader
+const starProg = createProgram(`#version 300 es
+precision highp float;
+uniform mat4 uMVP;
+uniform float uTime;
+uniform float uPointSize;
+uniform float uSpeed;
+
+// Per-star: baseAngle, radius, height, colorR, colorG, colorB, size, phase
+in float aAngle;
+in float aRadius;
+in float aHeight;
+in vec3 aColor;
+in float aSize;
+in float aPhase;
+
+out vec3 vColor;
+out float vBright;
+
+void main() {
+  // Keplerian rotation: inner stars rotate faster
+  float omega = uSpeed * pow(max(aRadius, 0.02) / 1.0, -0.6);
+  float angle = aAngle + uTime * omega;
+
+  vec3 pos = vec3(
+    aRadius * cos(angle),
+    aHeight,
+    aRadius * sin(angle)
+  );
+
+  gl_Position = uMVP * vec4(pos, 1.0);
+
+  // Size attenuation based on clip-space depth
+  float clipW = gl_Position.w;
+  gl_PointSize = aSize * uPointSize * (2.0 / max(clipW, 0.1));
+  gl_PointSize = clamp(gl_PointSize, 0.8, 40.0);
+
+  // Twinkle
+  float twinkle = 0.8 + 0.2 * sin(uTime * 3.0 + aPhase * 37.0);
+  vBright = twinkle;
+  vColor = aColor;
+}`,
+`#version 300 es
+precision highp float;
+in vec3 vColor;
+in float vBright;
+out vec4 fragColor;
+
+void main() {
+  vec2 pc = gl_PointCoord * 2.0 - 1.0;
+  float d2 = dot(pc, pc);
+
+  float core = exp(-d2 * 5.0);
+  float halo = exp(-d2 * 1.2) * 0.5;
+  float alpha = (core + halo) * vBright;
+
+  if (alpha < 0.005) discard;
+  vec3 col = vColor * (core + halo * 0.4);
+  fragColor = vec4(col, alpha);
+}`);
+
+// Nebula shader — large soft blobs
+const nebulaProg = createProgram(`#version 300 es
+precision highp float;
+uniform mat4 uMVP;
+uniform float uTime;
+uniform float uSpeed;
+uniform float uOpacity;
+
+in float aAngle;
+in float aRadius;
+in float aHeight;
+in vec3 aColor;
+in float aSize;
+in float aPhase;
+
+out vec3 vColor;
+out float vAlpha;
+
+void main() {
+  float omega = uSpeed * 0.5 * pow(max(aRadius, 0.03) / 1.0, -0.6);
+  float angle = aAngle + uTime * omega;
+
+  vec3 pos = vec3(aRadius * cos(angle), aHeight, aRadius * sin(angle));
+  gl_Position = uMVP * vec4(pos, 1.0);
+
+  float clipW = gl_Position.w;
+  gl_PointSize = aSize * (8.0 / max(clipW, 0.1));
+  gl_PointSize = clamp(gl_PointSize, 4.0, 150.0);
+
+  float pulse = 0.7 + 0.3 * sin(uTime * 0.4 + aPhase * 13.0);
+  vAlpha = 0.04 * pulse * uOpacity;
+  vColor = aColor;
+}`,
+`#version 300 es
+precision highp float;
+in vec3 vColor;
+in float vAlpha;
+out vec4 fragColor;
+
+void main() {
+  vec2 pc = gl_PointCoord * 2.0 - 1.0;
+  float d2 = dot(pc, pc);
+  float a = exp(-d2 * 1.2) * vAlpha;
+  if (a < 0.001) discard;
+  fragColor = vec4(vColor, a);
+}`);
+
+// Background starfield shader — fixed positions, no rotation
+const bgStarProg = createProgram(`#version 300 es
+precision highp float;
+uniform mat4 uMVP;
+uniform float uTime;
+in vec3 aPos;
+in float aSize;
+in float aPhase;
+in float aBright;
+out float vAlpha;
+void main() {
+  gl_Position = uMVP * vec4(aPos, 1.0);
+  gl_PointSize = aSize;
+  gl_PointSize = clamp(gl_PointSize, 0.5, 4.0);
+  float twinkle = 0.6 + 0.4 * sin(uTime * 1.5 + aPhase * 47.0);
+  vAlpha = aBright * twinkle;
+}`,
+`#version 300 es
+precision highp float;
+in float vAlpha;
+out vec4 fragColor;
+void main() {
+  vec2 pc = gl_PointCoord * 2.0 - 1.0;
+  float d2 = dot(pc, pc);
+  float a = exp(-d2 * 4.0) * vAlpha;
+  if (a < 0.01) discard;
+  fragColor = vec4(0.8, 0.85, 1.0, a);
+}`);
+
+// Fullscreen quad for bloom
+const quadProg = createProgram(`#version 300 es
+in vec2 aPos;
+out vec2 vUV;
+void main() {
+  vUV = aPos * 0.5 + 0.5;
+  gl_Position = vec4(aPos, 0.0, 1.0);
+}`,
+`#version 300 es
+precision highp float;
+uniform sampler2D uTex;
+uniform vec2 uDir;
+uniform vec2 uTexelSize;
+in vec2 vUV;
+out vec4 fragColor;
+
+void main() {
+  vec4 sum = vec4(0.0);
+  float w[5] = float[](0.227027, 0.1945946, 0.1216216, 0.054054, 0.016216);
+  vec2 step = uDir * uTexelSize;
+  sum += texture(uTex, vUV) * w[0];
+  for (int i = 1; i < 5; i++) {
+    sum += texture(uTex, vUV + step * float(i)) * w[i];
+    sum += texture(uTex, vUV - step * float(i)) * w[i];
+  }
+  fragColor = sum;
+}`);
+
+const compositeProg = createProgram(`#version 300 es
+in vec2 aPos;
+out vec2 vUV;
+void main() {
+  vUV = aPos * 0.5 + 0.5;
+  gl_Position = vec4(aPos, 0.0, 1.0);
+}`,
+`#version 300 es
+precision highp float;
+uniform sampler2D uScene;
+uniform sampler2D uBloom;
+uniform float uBloomStr;
+in vec2 vUV;
+out vec4 fragColor;
+
+void main() {
+  vec4 scene = texture(uScene, vUV);
+  vec4 bloom = texture(uBloom, vUV);
+  vec3 col = scene.rgb + bloom.rgb * uBloomStr;
+  // Vignette
+  vec2 uv = vUV * 2.0 - 1.0;
+  col *= 1.0 - dot(uv, uv) * 0.25;
+  fragColor = vec4(col, 1.0);
+}`);
+
+// Get uniform locations
+function getUniforms(prog, names) {
+  const u = {};
+  names.forEach(n => u[n] = gl.getUniformLocation(prog, n));
+  return u;
+}
+
+const starUni = getUniforms(starProg, ['uMVP','uTime','uPointSize','uSpeed']);
+const nebulaUni = getUniforms(nebulaProg, ['uMVP','uTime','uSpeed','uOpacity']);
+const quadUni = getUniforms(quadProg, ['uTex','uDir','uTexelSize']);
+const compUni = getUniforms(compositeProg, ['uScene','uBloom','uBloomStr']);
+const bgStarUni = getUniforms(bgStarProg, ['uMVP','uTime']);
+
+// ---- Fullscreen quad VAO ----
+const quadVAO = gl.createVertexArray();
+gl.bindVertexArray(quadVAO);
+const quadBuf = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+gl.enableVertexAttribArray(0);
+gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+gl.bindVertexArray(null);
+
+// ---- FBOs ----
+function makeFBO(w, h) {
+  const fb = gl.createFramebuffer();
+  const tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  // Use RGBA8 for maximum compatibility
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  return { fb, tex, w, h };
+}
+
+let sceneFBO, bloomFBO1, bloomFBO2;
+function setupFBOs() {
+  const w = canvas.width, h = canvas.height;
+  sceneFBO = makeFBO(w, h);
+  bloomFBO1 = makeFBO(w >> 1, h >> 1);
+  bloomFBO2 = makeFBO(w >> 1, h >> 1);
+}
+setupFBOs();
+window.addEventListener('resize', () => { resize(); setupFBOs(); });
+
+// ---- Palettes ----
+const palettes = {
+  funforrest: { name:'FunForrest', bg:[0.039,0.016,0.031],
+    stars:[[1.0,0.85,0.45],[0.95,0.75,0.35],[1.0,0.91,0.64],[0.9,0.35,0.11],[0.85,0.65,0.3]],
+    nebula:[[0.45,0.28,0.12],[0.55,0.22,0.06],[0.35,0.18,0.06]]},
+  cosmic: { name:'Cosmic', bg:[0.005,0.005,0.025],
+    stars:[[0.7,0.8,1.0],[1.0,0.95,0.8],[0.9,0.6,0.3],[0.5,0.65,1.0],[1.0,0.7,0.5]],
+    nebula:[[0.15,0.1,0.35],[0.1,0.15,0.4],[0.25,0.05,0.2]]},
+  ember: { name:'Ember', bg:[0.03,0.008,0.005],
+    stars:[[1.0,0.5,0.2],[1.0,0.7,0.3],[0.9,0.3,0.1],[1.0,0.85,0.5],[0.8,0.4,0.15]],
+    nebula:[[0.35,0.1,0.03],[0.45,0.12,0.04],[0.25,0.06,0.02]]},
+  ocean: { name:'Ocean', bg:[0.005,0.015,0.035],
+    stars:[[0.3,0.7,1.0],[0.5,0.85,0.95],[0.2,0.5,0.9],[0.7,0.9,1.0],[0.4,0.6,0.8]],
+    nebula:[[0.05,0.12,0.3],[0.04,0.18,0.35],[0.1,0.1,0.25]]},
+  violet: { name:'Violet', bg:[0.02,0.005,0.03],
+    stars:[[0.7,0.4,1.0],[0.9,0.6,0.9],[0.5,0.3,0.8],[1.0,0.8,0.95],[0.6,0.5,1.0]],
+    nebula:[[0.18,0.06,0.3],[0.25,0.1,0.35],[0.12,0.04,0.18]]}
+};
+
+// ---- State ----
+let params = {
+  starCount:20000, armCount:2, armTightness:0.5, armSpread:0.4, coreSize:0.3,
+  speed:1.0, tilt:35, starSize:2.5, bloom:0.6, nebula:0.5, palette:'funforrest'
+};
+let paused = false, time = 0, needsRegen = true;
+let camTheta = 0, camPhi = 0.35, camDist = 3.5;
+
+// Star/nebula CPU data
+let starData = null, nebulaData = null;
+let bgStarVAO, bgStarBuf, bgStarN = 0;
+let starVAO, starBuf, starN = 0;
+let nebVAO, nebBuf, nebN = 0;
+
+// ---- Presets ----
+const presets = {
+  milkyWay:     { starCount:20000, armCount:2, armTightness:0.5, armSpread:0.4, coreSize:0.3, tilt:35 },
+  andromeda:    { starCount:30000, armCount:2, armTightness:0.35, armSpread:0.3, coreSize:0.35, tilt:55 },
+  whirlpool:    { starCount:25000, armCount:2, armTightness:0.75, armSpread:0.2, coreSize:0.2, tilt:15 },
+  barredSpiral: { starCount:22000, armCount:2, armTightness:0.4, armSpread:0.35, coreSize:0.55, tilt:30 },
+  elliptical:   { starCount:35000, armCount:0, armTightness:0.5, armSpread:1.0, coreSize:0.7, tilt:25 },
+  ringGalaxy:   { starCount:18000, armCount:1, armTightness:0.0, armSpread:0.12, coreSize:0.08, tilt:25 },
+  dwarf:        { starCount:5000,  armCount:0, armTightness:0.3, armSpread:0.8, coreSize:0.5, tilt:15 },
+  collision:    { starCount:40000, armCount:4, armTightness:0.55, armSpread:0.6, coreSize:0.2, tilt:40 }
+};
+
+// ---- Gaussian random ----
+function gaussRand() {
+  let u = 0, v = 0;
+  while (!u) u = Math.random();
+  while (!v) v = Math.random();
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+}
+
+// ---- Generate galaxy ----
+function generate() {
+  const N = params.starCount;
+  const pal = palettes[params.palette];
+  const colors = pal.stars;
+  const arms = params.armCount;
+  const tight = params.armTightness;
+  const spread = params.armSpread;
+  const core = params.coreSize;
+  const R = 1.0; // galaxy radius in world units
+
+  // 8 floats per star: angle, radius, height, r, g, b, size, phase
+  starData = new Float32Array(N * 8);
+
+  for (let i = 0; i < N; i++) {
+    const off = i * 8;
+    let angle, radius, height;
+
+    if (arms === 0) {
+      // Elliptical: random spheroid
+      radius = R * Math.pow(Math.random(), 0.5) * (0.3 + core * 0.7);
+      angle = Math.random() * Math.PI * 2;
+      const phi = Math.acos(2 * Math.random() - 1);
+      const flatness = 0.25 + core * 0.3;
+      height = radius * Math.cos(phi) * flatness;
+      radius = radius * Math.sin(phi);
+    } else {
+      const isCore = Math.random() < core;
+
+      if (isCore) {
+        radius = R * 0.25 * Math.pow(Math.random(), 1.5);
+        angle = Math.random() * Math.PI * 2;
+        height = gaussRand() * R * 0.06 * Math.exp(-radius / (R * 0.12));
+      } else {
+        const arm = Math.floor(Math.random() * arms);
+        const armBase = (arm / arms) * Math.PI * 2;
+        const t = Math.random();
+        radius = R * (0.08 + 0.92 * Math.pow(t, 0.65));
+
+        // Logarithmic spiral
+        const spiral = armBase + tight * Math.log(1 + radius / 0.15) * 4;
+        const armOffset = spread * (0.25 + t * 0.75) * gaussRand() * 0.4;
+        angle = spiral + armOffset;
+
+        // Disk thickness decreases toward edge
+        const diskH = R * 0.015 * (1 + t * 1.5);
+        height = gaussRand() * diskH;
+      }
+
+      // Barred spiral: stretch center into a bar
+      if (arms === 2 && core >= 0.5 && radius < R * 0.35) {
+        const barStrength = Math.exp(-radius * radius / (R * 0.3 * R * 0.3)) * 0.4;
+        if (Math.random() < barStrength) {
+          const barAngle = 0.3;
+          const x = radius * Math.cos(angle);
+          const z = radius * Math.sin(angle);
+          const bx = x * Math.cos(barAngle) - z * Math.sin(barAngle);
+          const bz = x * Math.sin(barAngle) + z * Math.cos(barAngle);
+          radius = Math.sqrt(bx * bx * 2.5 + bz * bz * 0.16);
+          angle = Math.atan2(bz * 0.4, bx * 1.6);
+        }
+      }
+    }
+
+    starData[off] = angle;
+    starData[off+1] = radius;
+    starData[off+2] = height;
+
+    // Color based on distance
+    const distFrac = radius / R;
+    let ci;
+    if (distFrac < 0.12) ci = Math.random() < 0.7 ? 0 : 2;
+    else if (distFrac < 0.45) ci = Math.floor(Math.random() * colors.length);
+    else ci = Math.random() < 0.5 ? 1 : 3;
+    const c = colors[ci % colors.length];
+    const cv = 0.85 + Math.random() * 0.3;
+    starData[off+3] = c[0] * cv;
+    starData[off+4] = c[1] * cv;
+    starData[off+5] = c[2] * cv;
+
+    // Size
+    const sBase = 0.4 + Math.random() * 1.2;
+    const sFactor = distFrac < 0.15 ? 1.6 : (distFrac < 0.4 ? 1.0 : 0.65);
+    const bright = Math.random() < 0.003 ? 3.0 : 1.0;
+    starData[off+6] = sBase * sFactor * bright;
+    starData[off+7] = Math.random() * Math.PI * 2;
+  }
+
+  uploadStars();
+  generateNebula();
+  if (!bgStarVAO) generateBgStars();
+  starN = N;
+}
+
+function generateBgStars() {
+  const count = 2000;
+  // 6 floats per bg star: x,y,z, size, phase, brightness
+  const data = new Float32Array(count * 6);
+  for (let i = 0; i < count; i++) {
+    const off = i * 6;
+    // Random points on a sphere at large radius
+    const theta = Math.random() * Math.PI * 2;
+    const phi = Math.acos(2 * Math.random() - 1);
+    const r = 20 + Math.random() * 30;
+    data[off]   = r * Math.sin(phi) * Math.cos(theta);
+    data[off+1] = r * Math.sin(phi) * Math.sin(theta);
+    data[off+2] = r * Math.cos(phi);
+    data[off+3] = 0.5 + Math.random() * 2.0;
+    data[off+4] = Math.random() * Math.PI * 2;
+    data[off+5] = 0.15 + Math.random() * 0.5;
+  }
+
+  bgStarVAO = gl.createVertexArray();
+  bgStarBuf = gl.createBuffer();
+  gl.bindVertexArray(bgStarVAO);
+  gl.bindBuffer(gl.ARRAY_BUFFER, bgStarBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+
+  const stride = 24;
+  const posLoc = gl.getAttribLocation(bgStarProg, 'aPos');
+  gl.enableVertexAttribArray(posLoc);
+  gl.vertexAttribPointer(posLoc, 3, gl.FLOAT, false, stride, 0);
+  const sizeLoc = gl.getAttribLocation(bgStarProg, 'aSize');
+  gl.enableVertexAttribArray(sizeLoc);
+  gl.vertexAttribPointer(sizeLoc, 1, gl.FLOAT, false, stride, 12);
+  const phaseLoc = gl.getAttribLocation(bgStarProg, 'aPhase');
+  gl.enableVertexAttribArray(phaseLoc);
+  gl.vertexAttribPointer(phaseLoc, 1, gl.FLOAT, false, stride, 16);
+  const brightLoc = gl.getAttribLocation(bgStarProg, 'aBright');
+  gl.enableVertexAttribArray(brightLoc);
+  gl.vertexAttribPointer(brightLoc, 1, gl.FLOAT, false, stride, 20);
+
+  gl.bindVertexArray(null);
+  bgStarN = count;
+}
+
+function uploadStars() {
+  if (!starVAO) {
+    starVAO = gl.createVertexArray();
+    starBuf = gl.createBuffer();
+  }
+  gl.bindVertexArray(starVAO);
+  gl.bindBuffer(gl.ARRAY_BUFFER, starBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, starData, gl.STATIC_DRAW);
+
+  const stride = 32;
+  // aAngle
+  const loc0 = gl.getAttribLocation(starProg, 'aAngle');
+  gl.enableVertexAttribArray(loc0);
+  gl.vertexAttribPointer(loc0, 1, gl.FLOAT, false, stride, 0);
+  // aRadius
+  const loc1 = gl.getAttribLocation(starProg, 'aRadius');
+  gl.enableVertexAttribArray(loc1);
+  gl.vertexAttribPointer(loc1, 1, gl.FLOAT, false, stride, 4);
+  // aHeight
+  const loc2 = gl.getAttribLocation(starProg, 'aHeight');
+  gl.enableVertexAttribArray(loc2);
+  gl.vertexAttribPointer(loc2, 1, gl.FLOAT, false, stride, 8);
+  // aColor
+  const loc3 = gl.getAttribLocation(starProg, 'aColor');
+  gl.enableVertexAttribArray(loc3);
+  gl.vertexAttribPointer(loc3, 3, gl.FLOAT, false, stride, 12);
+  // aSize
+  const loc4 = gl.getAttribLocation(starProg, 'aSize');
+  gl.enableVertexAttribArray(loc4);
+  gl.vertexAttribPointer(loc4, 1, gl.FLOAT, false, stride, 24);
+  // aPhase
+  const loc5 = gl.getAttribLocation(starProg, 'aPhase');
+  gl.enableVertexAttribArray(loc5);
+  gl.vertexAttribPointer(loc5, 1, gl.FLOAT, false, stride, 28);
+
+  gl.bindVertexArray(null);
+}
+
+function generateNebula() {
+  const pal = palettes[params.palette];
+  const nc = pal.nebula;
+  const arms = params.armCount;
+  const count = Math.max(50, Math.floor(params.starCount * 0.025));
+  const R = 1.0;
+
+  nebulaData = new Float32Array(count * 8);
+  for (let i = 0; i < count; i++) {
+    const off = i * 8;
+    let angle, radius;
+
+    if (arms > 0) {
+      const arm = Math.floor(Math.random() * arms);
+      const armBase = (arm / arms) * Math.PI * 2;
+      const t = Math.random();
+      radius = R * (0.1 + 0.7 * t);
+      const spiral = armBase + params.armTightness * Math.log(1 + radius / 0.15) * 4;
+      angle = spiral + params.armSpread * 0.6 * gaussRand();
+    } else {
+      radius = R * 0.5 * Math.pow(Math.random(), 0.5);
+      angle = Math.random() * Math.PI * 2;
+    }
+
+    nebulaData[off] = angle;
+    nebulaData[off+1] = radius;
+    nebulaData[off+2] = (Math.random() - 0.5) * 0.04;
+
+    const c = nc[Math.floor(Math.random() * nc.length)];
+    nebulaData[off+3] = c[0];
+    nebulaData[off+4] = c[1];
+    nebulaData[off+5] = c[2];
+    nebulaData[off+6] = 0.1 + Math.random() * 0.25;
+    nebulaData[off+7] = Math.random() * Math.PI * 2;
+  }
+
+  if (!nebVAO) {
+    nebVAO = gl.createVertexArray();
+    nebBuf = gl.createBuffer();
+  }
+  gl.bindVertexArray(nebVAO);
+  gl.bindBuffer(gl.ARRAY_BUFFER, nebBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, nebulaData, gl.STATIC_DRAW);
+
+  const stride = 32;
+  const attrs = ['aAngle','aRadius','aHeight','aColor','aSize','aPhase'];
+  const sizes = [1,1,1,3,1,1];
+  const offsets = [0,4,8,12,24,28];
+  attrs.forEach((name, i) => {
+    const loc = gl.getAttribLocation(nebulaProg, name);
+    if (loc >= 0) {
+      gl.enableVertexAttribArray(loc);
+      gl.vertexAttribPointer(loc, sizes[i], gl.FLOAT, false, stride, offsets[i]);
+    }
+  });
+
+  gl.bindVertexArray(null);
+  nebN = count;
+}
+
+// ---- Matrix math ----
+function perspective(fov, aspect, near, far) {
+  const f = 1.0 / Math.tan(fov * 0.5);
+  const nf = 1 / (near - far);
+  return new Float32Array([
+    f/aspect,0,0,0,
+    0,f,0,0,
+    0,0,(far+near)*nf,-1,
+    0,0,2*far*near*nf,0
+  ]);
+}
+
+function multiply(a, b) {
+  const out = new Float32Array(16);
+  for (let i = 0; i < 4; i++)
+    for (let j = 0; j < 4; j++) {
+      let s = 0;
+      for (let k = 0; k < 4; k++) s += a[i + k * 4] * b[k + j * 4];
+      out[i + j * 4] = s;
+    }
+  return out;
+}
+
+function lookAt(eye, center, up) {
+  const fx = center[0]-eye[0], fy = center[1]-eye[1], fz = center[2]-eye[2];
+  let len = 1 / Math.sqrt(fx*fx+fy*fy+fz*fz);
+  const f = [fx*len, fy*len, fz*len];
+  const sx = f[1]*up[2]-f[2]*up[1], sy = f[2]*up[0]-f[0]*up[2], sz = f[0]*up[1]-f[1]*up[0];
+  len = 1 / Math.sqrt(sx*sx+sy*sy+sz*sz);
+  const s = [sx*len, sy*len, sz*len];
+  const u = [s[1]*f[2]-s[2]*f[1], s[2]*f[0]-s[0]*f[2], s[0]*f[1]-s[1]*f[0]];
+  return new Float32Array([
+    s[0], u[0], -f[0], 0,
+    s[1], u[1], -f[1], 0,
+    s[2], u[2], -f[2], 0,
+    -(s[0]*eye[0]+s[1]*eye[1]+s[2]*eye[2]),
+    -(u[0]*eye[0]+u[1]*eye[1]+u[2]*eye[2]),
+    (f[0]*eye[0]+f[1]*eye[1]+f[2]*eye[2]),
+    1
+  ]);
+}
+
+function rotX(angle) {
+  const c = Math.cos(angle), s = Math.sin(angle);
+  return new Float32Array([1,0,0,0, 0,c,s,0, 0,-s,c,0, 0,0,0,1]);
+}
+
+// ---- Render ----
+function render() {
+  if (needsRegen) { generate(); needsRegen = false; }
+
+  const bg = palettes[params.palette].bg;
+  const tiltRad = params.tilt * Math.PI / 180;
+
+  // Camera position (orbit around origin)
+  const sinP = Math.sin(camPhi + tiltRad * 0.7);
+  const cosP = Math.cos(camPhi + tiltRad * 0.7);
+  const eye = [
+    camDist * sinP * Math.sin(camTheta),
+    camDist * cosP,
+    camDist * sinP * Math.cos(camTheta)
+  ];
+
+  const proj = perspective(Math.PI / 4, W / H, 0.01, 100);
+  const view = lookAt(eye, [0, 0, 0], [0, 1, 0]);
+  const tiltMat = rotX(tiltRad);
+  const mvp = multiply(proj, multiply(view, tiltMat));
+
+  // --- Render scene to FBO ---
+  gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFBO.fb);
+  gl.viewport(0, 0, sceneFBO.w, sceneFBO.h);
+  gl.clearColor(bg[0], bg[1], bg[2], 1.0);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+
+  // Background stars (no tilt rotation, just camera view)
+  if (bgStarN > 0) {
+    const bgMvp = multiply(proj, view);
+    gl.useProgram(bgStarProg);
+    gl.uniformMatrix4fv(bgStarUni.uMVP, false, bgMvp);
+    gl.uniform1f(bgStarUni.uTime, time);
+    gl.bindVertexArray(bgStarVAO);
+    gl.drawArrays(gl.POINTS, 0, bgStarN);
+  }
+
+  // Nebula
+  if (params.nebula > 0 && nebN > 0) {
+    gl.useProgram(nebulaProg);
+    gl.uniformMatrix4fv(nebulaUni.uMVP, false, mvp);
+    gl.uniform1f(nebulaUni.uTime, time);
+    gl.uniform1f(nebulaUni.uSpeed, params.speed * 0.15);
+    gl.uniform1f(nebulaUni.uOpacity, params.nebula);
+    gl.bindVertexArray(nebVAO);
+    gl.drawArrays(gl.POINTS, 0, nebN);
+  }
+
+  // Stars
+  gl.useProgram(starProg);
+  gl.uniformMatrix4fv(starUni.uMVP, false, mvp);
+  gl.uniform1f(starUni.uTime, time);
+  gl.uniform1f(starUni.uPointSize, params.starSize);
+  gl.uniform1f(starUni.uSpeed, params.speed * 0.15);
+  gl.bindVertexArray(starVAO);
+  gl.drawArrays(gl.POINTS, 0, starN);
+
+  gl.disable(gl.BLEND);
+
+  // --- Bloom ---
+  if (params.bloom > 0) {
+    // Horizontal blur
+    gl.bindFramebuffer(gl.FRAMEBUFFER, bloomFBO1.fb);
+    gl.viewport(0, 0, bloomFBO1.w, bloomFBO1.h);
+    gl.clearColor(0, 0, 0, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.useProgram(quadProg);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, sceneFBO.tex);
+    gl.uniform1i(quadUni.uTex, 0);
+    gl.uniform2f(quadUni.uDir, 1.0, 0.0);
+    gl.uniform2f(quadUni.uTexelSize, 1.0 / bloomFBO1.w, 1.0 / bloomFBO1.h);
+    gl.bindVertexArray(quadVAO);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+    // Vertical blur
+    gl.bindFramebuffer(gl.FRAMEBUFFER, bloomFBO2.fb);
+    gl.viewport(0, 0, bloomFBO2.w, bloomFBO2.h);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.bindTexture(gl.TEXTURE_2D, bloomFBO1.tex);
+    gl.uniform2f(quadUni.uDir, 0.0, 1.0);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+    // Composite
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.useProgram(compositeProg);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, sceneFBO.tex);
+    gl.uniform1i(compUni.uScene, 0);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, bloomFBO2.tex);
+    gl.uniform1i(compUni.uBloom, 1);
+    gl.uniform1f(compUni.uBloomStr, params.bloom * 1.5);
+    gl.bindVertexArray(quadVAO);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  } else {
+    // No bloom — just blit scene
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.useProgram(compositeProg);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, sceneFBO.tex);
+    gl.uniform1i(compUni.uScene, 0);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, sceneFBO.tex);
+    gl.uniform1i(compUni.uBloom, 1);
+    gl.uniform1f(compUni.uBloomStr, 0.0);
+    gl.bindVertexArray(quadVAO);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+}
+
+// ---- Animation ----
+let lastT = 0, frameCount = 0, fpsTime = 0, fps = 0;
+function frame(t) {
+  requestAnimationFrame(frame);
+  const dt = Math.min((t - lastT) / 1000, 0.05);
+  lastT = t;
+
+  if (!paused) time += dt;
+
+  render();
+
+  // FPS counter
+  frameCount++;
+  if (t - fpsTime > 500) {
+    fps = Math.round(frameCount / ((t - fpsTime) / 1000));
+    frameCount = 0;
+    fpsTime = t;
+    document.getElementById('stats').textContent =
+      `${starN.toLocaleString()} stars \u00B7 ${nebN} nebula \u00B7 ${fps} fps`;
+  }
+}
+requestAnimationFrame(frame);
+
+// ---- Camera controls ----
+let dragging = false, lastMX = 0, lastMY = 0;
+
+canvas.addEventListener('pointerdown', e => {
+  dragging = true;
+  lastMX = e.clientX; lastMY = e.clientY;
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener('pointermove', e => {
+  if (!dragging) return;
+  const dx = e.clientX - lastMX, dy = e.clientY - lastMY;
+  lastMX = e.clientX; lastMY = e.clientY;
+  camTheta -= dx * 0.006;
+  camPhi = Math.max(0.05, Math.min(Math.PI * 0.95, camPhi - dy * 0.006));
+});
+canvas.addEventListener('pointerup', () => dragging = false);
+canvas.addEventListener('pointercancel', () => dragging = false);
+
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  camDist = Math.max(0.5, Math.min(15, camDist * (1 + e.deltaY * 0.001)));
+}, { passive: false });
+
+// Touch pinch
+let pinchDist = 0;
+canvas.addEventListener('touchstart', e => {
+  if (e.touches.length === 2) {
+    const dx = e.touches[1].clientX - e.touches[0].clientX;
+    const dy = e.touches[1].clientY - e.touches[0].clientY;
+    pinchDist = Math.sqrt(dx*dx + dy*dy);
+  }
+}, { passive: true });
+canvas.addEventListener('touchmove', e => {
+  if (e.touches.length === 2) {
+    const dx = e.touches[1].clientX - e.touches[0].clientX;
+    const dy = e.touches[1].clientY - e.touches[0].clientY;
+    const d = Math.sqrt(dx*dx + dy*dy);
+    if (pinchDist > 0) camDist = Math.max(0.5, Math.min(15, camDist * pinchDist / d));
+    pinchDist = d;
+  }
+}, { passive: true });
+
+// ---- UI ----
+const allSliders = ['starCount','armCount','armTightness','armSpread','coreSize','speed','tilt','starSize','bloom','nebula'];
+const regenSliders = new Set(['starCount','armCount','armTightness','armSpread','coreSize']);
+
+allSliders.forEach(id => {
+  const el = document.getElementById(id);
+  const valEl = document.getElementById(id + 'Val');
+  el.addEventListener('input', () => {
+    const v = parseFloat(el.value);
+    params[id] = v;
+    valEl.textContent = Number.isInteger(v) ? v : v.toFixed(1);
+    if (regenSliders.has(id)) needsRegen = true;
+  });
+});
+
+document.getElementById('preset').addEventListener('change', e => applyPreset(e.target.value));
+
+function applyPreset(name) {
+  const p = presets[name];
+  if (!p) return;
+  Object.entries(p).forEach(([k, v]) => {
+    params[k] = v;
+    const el = document.getElementById(k);
+    if (el) {
+      el.value = v;
+      const valEl = document.getElementById(k + 'Val');
+      if (valEl) valEl.textContent = Number.isInteger(v) ? v : v.toFixed(1);
+    }
+  });
+  needsRegen = true;
+  document.getElementById('preset').value = name;
+}
+
+// Palette swatches
+function setupPalettes() {
+  const row = document.getElementById('paletteRow');
+  row.innerHTML = '';
+  Object.entries(palettes).forEach(([key, pal]) => {
+    const sw = document.createElement('div');
+    sw.className = 'palette-swatch' + (key === params.palette ? ' active' : '');
+    const c = pal.stars[0];
+    sw.style.background = `rgb(${c[0]*255|0},${c[1]*255|0},${c[2]*255|0})`;
+    sw.title = pal.name;
+    sw.onclick = () => {
+      params.palette = key;
+      document.querySelectorAll('.palette-swatch').forEach(s => s.classList.remove('active'));
+      sw.classList.add('active');
+      needsRegen = true;
+    };
+    row.appendChild(sw);
+  });
+}
+setupPalettes();
+
+document.getElementById('toggleBtn').onclick = () => document.getElementById('panel').classList.toggle('hidden');
+document.getElementById('resetCamBtn').onclick = () => { camTheta = 0; camPhi = 0.35; camDist = 3.5; };
+document.getElementById('randomBtn').onclick = randomGalaxy;
+document.getElementById('helpBtn').onclick = () => document.getElementById('help-overlay').classList.toggle('show');
+document.getElementById('help-overlay').onclick = e => { if (e.target === e.currentTarget) e.currentTarget.classList.remove('show'); };
+
+document.getElementById('exportBtn').onclick = () => {
+  render();
+  canvas.toBlob(blob => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `galaxy-${Date.now()}.png`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+};
+
+function randomGalaxy() {
+  params.armCount = Math.random() < 0.15 ? 0 : (1 + Math.floor(Math.random() * 6));
+  params.starCount = 5000 + Math.floor(Math.random() * 55000);
+  params.armTightness = +(0.1 + Math.random() * 1.3).toFixed(2);
+  params.armSpread = +(0.05 + Math.random() * 0.9).toFixed(2);
+  params.coreSize = +(0.05 + Math.random() * 0.7).toFixed(2);
+  params.tilt = 5 + Math.floor(Math.random() * 75);
+
+  const palKeys = Object.keys(palettes);
+  params.palette = palKeys[Math.floor(Math.random() * palKeys.length)];
+  setupPalettes();
+
+  allSliders.forEach(id => {
+    const el = document.getElementById(id);
+    if (el && params[id] !== undefined) {
+      el.value = params[id];
+      const valEl = document.getElementById(id + 'Val');
+      if (valEl) {
+        const v = params[id];
+        valEl.textContent = Number.isInteger(v) ? v : v.toFixed(1);
+      }
+    }
+  });
+  document.getElementById('preset').value = '';
+  needsRegen = true;
+}
+
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  switch(e.key) {
+    case ' ': e.preventDefault(); paused = !paused; break;
+    case '1':case '2':case '3':case '4':case '5':case '6':case '7':case '8': {
+      const names = Object.keys(presets);
+      const i = parseInt(e.key) - 1;
+      if (i < names.length) applyPreset(names[i]);
+    } break;
+    case 'r':case 'R': randomGalaxy(); break;
+    case 'p':case 'P': document.getElementById('panel').classList.toggle('hidden'); break;
+    case 'e':case 'E': document.getElementById('exportBtn').click(); break;
+    case '?': document.getElementById('help-overlay').classList.toggle('show'); break;
+    case 'Escape': document.getElementById('help-overlay').classList.remove('show'); break;
+  }
+});
+</script>
+</body>
+</html>
